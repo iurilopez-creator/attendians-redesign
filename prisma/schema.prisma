@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  passwordHash  String
+  role          String         @default("student")
+  approvalStatus String        @default("approved")
+  employeeId    String?        @unique
+  department    String?
+  fullName      String
+  studentNumber String?        @unique
+  program       String?
+  section       String?
+  yearLevel     String?
+  course        String?
+  archived      Boolean        @default(false)
+  teacherClasses TeacherClass[]
+  enrollments   ClassEnrollment[]
+  attendanceTaken Attendance[] @relation("AttendanceTeacher")
+  attendance     Attendance[]  @relation("AttendanceStudent")
+  createdAt     DateTime       @default(now())
+
+  @@index([role, program, section])
+  @@index([role, archived])
+}
+
+model TeacherClass {
+  id        String @id @default(cuid())
+  teacherId String
+  teacher   User   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  subjectCode String?
+  subjectName String?
+  subject   String
+  program   String
+  section   String
+  academicYear String?
+  semester String?
+  archived  Boolean @default(false)
+  rosterInitialized Boolean @default(false)
+  enrollments ClassEnrollment[]
+  attendances Attendance[]
+
+  @@unique([teacherId, subject, program, section])
+  @@index([program, section])
+  @@index([teacherId, archived])
+}
+
+model Attendance {
+  id        String   @id @default(cuid())
+  teacherId String
+  teacher   User     @relation("AttendanceTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  studentId String
+  student   User     @relation("AttendanceStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  classId   String?
+  class     TeacherClass? @relation(fields: [classId], references: [id], onDelete: SetNull)
+  subject   String
+  program   String
+  section   String
+  date      String
+  status    String
+  timeIn    String?
+  timeOut   String?
+  updatedAt DateTime @updatedAt
+
+  @@unique([teacherId, studentId, subject, program, section, date])
+  @@index([studentId, date])
+  @@index([teacherId, date, subject, program, section])
+  @@index([classId, date])
+}
+
+model ClassEnrollment {
+  id        String @id @default(cuid())
+  classId   String
+  class     TeacherClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  studentId String
+  student   User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([classId, studentId])
+  @@index([studentId])
+}
